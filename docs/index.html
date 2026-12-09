@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WashSlot — Telegram Mini App для записи на стирку в общежитии (Cloudflare Workers + D1)</title>
+  <meta name="description" content="WashSlot (ВашСлот) — бесплатный open-source Telegram Mini App для записи на стиральные машины в общежитии на Cloudflare Workers + D1. Без VPS и сторонних зависимостей: слоты по 30 мин, несколько машинок, умный поиск окна, горящие слоты и калькулятор длительности стирки.">
+  <meta name="keywords" content="WashSlot, ВашСлот, Telegram Mini App, стирка общежитие, запись на стирку бот, dorm laundry booking, Cloudflare Workers, Cloudflare D1, open source">
+  <link rel="canonical" href="https://portretia.github.io/washslot/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://portretia.github.io/washslot/">
+  <meta property="og:title" content="WashSlot — Telegram Mini App для прачечной общежития">
+  <meta property="og:description" content="Бесплатный open-source Telegram Mini App на Cloudflare Workers + D1: расписание по 30 минут, умный поиск окна, горящие слоты и калькулятор стирки.">
+  <meta property="og:image" content="https://portretia.github.io/washslot/screenshots/01-schedule.png">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "WashSlot",
+    "alternateName": "ВашСлот",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Telegram, Web",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "url": "https://portretia.github.io/washslot/",
+    "codeRepository": "https://github.com/portretia/washslot",
+    "license": "https://opensource.org/licenses/MIT",
+    "description": "Zero-runtime-dependency Telegram Mini App for managing shared laundry machines in a dormitory on Cloudflare Workers + D1."
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #0b101b;
+      --surface: #131b2c;
+      --surface-2: #1a253b;
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #eef3fb;
+      --muted: #9aa8c2;
+      --accent: #3b82f6;
+      --accent-2: #22c55e;
+      --radius: 16px;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f5f7fb;
+        --surface: #ffffff;
+        --surface-2: #eef2f8;
+        --border: rgba(15, 23, 42, 0.09);
+        --text: #0f172a;
+        --muted: #475569;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 40px 20px 72px;
+    }
+    .hero {
+      text-align: center;
+      padding: 28px 0 36px;
+    }
+    .pill {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 18px;
+    }
+    h1 {
+      margin: 0 0 14px;
+      font-size: clamp(30px, 5vw, 48px);
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      max-width: 680px;
+      margin: 0 auto 28px;
+      color: var(--muted);
+      font-size: 17px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 22px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 15px;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    .btn:hover { text-decoration: none; transform: translateY(-1px); }
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .shots {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 16px;
+      margin: 36px 0 48px;
+    }
+    .shot {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px;
+      text-align: center;
+    }
+    .shot img {
+      width: 100%;
+      height: auto;
+      border-radius: 10px;
+      display: block;
+      margin-bottom: 10px;
+      border: 1px solid var(--border);
+    }
+    .shot figcaption {
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    h2 {
+      font-size: 24px;
+      margin: 40px 0 18px;
+      letter-spacing: -0.01em;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 17px;
+    }
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14.5px;
+    }
+    pre {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      overflow-x: auto;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .en-box {
+      margin-top: 40px;
+      padding: 22px;
+      border-radius: var(--radius);
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .en-box h2 { margin-top: 0; font-size: 19px; }
+    .en-box p { margin: 0; color: var(--muted); font-size: 14.5px; }
+    footer {
+      margin-top: 52px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 13.5px;
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="hero">
+      <div class="pill">Open Source · MIT · Cloudflare Workers + D1 Free Tier</div>
+      <h1>WashSlot — Telegram Mini App для прачечной в общежитии</h1>
+      <p class="subtitle">
+        Бесплатное мини-приложение в Telegram (ВашСлот) для записи на стиральные машины без VPS и сторонних runtime-зависимостей:
+        получасовые слоты, несколько машинок, умный поиск свободного окна, горящие отмены и калькулятор времени стирки.
+      </p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/portretia/washslot">Открыть код на GitHub</a>
+        <a class="btn btn-secondary" href="https://github.com/portretia/washslot/releases/tag/v1.0.0">Релиз v1.0.0</a>
+        <a class="btn btn-secondary" href="https://github.com/portretia/washslot#%D0%B1%D0%B5%D1%81%D0%BF%D0%BB%D0%B0%D1%82%D0%BD%D1%8B%D0%B9-%D0%B4%D0%B5%D0%BF%D0%BB%D0%BE%D0%B9-%D0%BD%D0%B0-cloudflare-workers--d1">Инструкция деплоя</a>
+      </div>
+    </header>
+
+    <section aria-label="Скриншоты интерфейса">
+      <div class="shots">
+        <figure class="shot">
+          <img src="screenshots/01-schedule.png" alt="WashSlot — расписание слотов и выбор стиральной машины" loading="lazy" width="780" height="1688">
+          <figcaption>Расписание и выбор машинки</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="screenshots/02-selection.png" alt="WashSlot — выбор получасовых слотов и панель бронирования" loading="lazy" width="780" height="1688">
+          <figcaption>Выбор слотов и бронь</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="screenshots/03-bookings.png" alt="WashSlot — экран Мои записи с переносом и отменой" loading="lazy" width="780" height="1688">
+          <figcaption>Мои записи</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="screenshots/04-calculator.png" alt="WashSlot — калькулятор длительности стирки Gorenje G200 SimpliCare" loading="lazy" width="780" height="1688">
+          <figcaption>Калькулятор стирки</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="screenshots/05-finder.png" alt="WashSlot — умный поиск свободного окна и подписка" loading="lazy" width="780" height="1688">
+          <figcaption>Умный поиск окна</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section>
+      <h2>Основные возможности</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>Честное расписание без конфликтов</h3>
+          <p>48 получасовых слотов в сутки, запись до 4 часов подряд, сквозное бронирование через полночь и атомарные транзакции в Cloudflare D1 с защитой от двойного бронирования.</p>
+        </article>
+        <article class="card">
+          <h3>Квоты и ночные безлимитные часы</h3>
+          <p>Суточный лимит 4 часа на жильца, ночное окно <code>00:00–04:00</code> без расхода квоты, настраиваемый служебный день и поддержка произвольного числа машинок.</p>
+        </article>
+        <article class="card">
+          <h3>Умный поиск и «горящие слоты»</h3>
+          <p>Поиск ближайшего свободного окна по одной или всем машинкам, подписки с учётом тихих часов (<code>23:00–08:00</code>), бронь в 1 тап из бота и алерты при отменах.</p>
+        </article>
+        <article class="card">
+          <h3>Связь с соседями через бота</h3>
+          <p>Можно написать соседу до или после вашей записи прямо из карточки в Mini App (с антиспам-кулдауном), не раскрывая личные контакты заранее.</p>
+        </article>
+        <article class="card">
+          <h3>Калькулятор длительности стирки</h3>
+          <p>Справочник режимов и интерактивный калькулятор времени (температура, ускорение TimeSave, пар, отжим), чтобы точно знать, сколько слотов занимать.</p>
+        </article>
+        <article class="card">
+          <h3>Бесплатный хостинг и 140 тестов</h3>
+          <p>Укладывается в бесплатный тариф Cloudflare Workers + D1, проверяет HMAC-SHA-256 подпись <code>initData</code> и запускается локально без зависимостей через <code>npm run demo</code>.</p>
+        </article>
+      </div>
+    </section>
+
+    <section>
+      <h2>Быстрый локальный запуск (Node.js 22.13+)</h2>
+      <pre><code>git clone https://github.com/portretia/washslot.git
+cd washslot
+npm test      # 140 автотестов на встроенном node:test
+npm run demo  # локальный демо-сервер на http://localhost:8787 (node:sqlite)</code></pre>
+    </section>
+
+    <section class="en-box" lang="en">
+      <h2>About WashSlot (English Summary)</h2>
+      <p>
+        <strong>WashSlot</strong> is an open-source, zero-runtime-dependency <strong>Telegram Mini App</strong> for managing shared dormitory laundry rooms on the free tier of <strong>Cloudflare Workers + D1 (SQLite)</strong>. It supports multiple machines, 30-minute slots, cross-midnight bookings, daily quotas with tax-free night hours, atomic D1 conflict protection, smart free-window watch subscriptions with 1-tap booking offers, hot-slot cancellation alerts, a wash duration calculator, a local <code>node:sqlite</code> demo server, and 140 automated tests.
+        Explore the repository at <a href="https://github.com/portretia/washslot">github.com/portretia/washslot</a>.
+      </p>
+    </section>
+
+    <footer>
+      <span>Автор: <a href="https://github.com/portretia">portretia</a> · Собрано при участии Google Antigravity, Claude и Codex</span>
+      <span><a href="https://github.com/portretia/washslot/blob/main/LICENSE">MIT License</a> · <a href="https://github.com/portretia/washslot">GitHub</a></span>
+    </footer>
+  </main>
+</body>
+</html>
