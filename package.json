@@ -1,0 +1,27 @@
+{
+  "name": "washslot",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "test": "node --test src/tests/booking.test.js",
+    "demo": "node demo.js",
+    "dev": "wrangler dev --config wrangler.toml",
+    "deploy": "wrangler deploy --config wrangler.toml",
+    "db:local": "wrangler d1 migrations apply laundry-db --local --config wrangler.toml",
+    "db:remote": "wrangler d1 migrations apply laundry-db --remote --config wrangler.toml",
+    "reports": "wrangler d1 execute laundry-db --remote --config wrangler.toml --command \"SELECT id, user_id, category, message, context_json, datetime(created_at, 'unixepoch', '+3 hours') AS msk_time FROM bug_reports WHERE status = 'open' ORDER BY created_at DESC LIMIT 30;\"",
+    "time-reports": "wrangler d1 execute laundry-db --remote --config wrangler.toml --command \"SELECT config_key, kind, shown_minutes, reported_minutes, COUNT(*) AS reports, COUNT(DISTINCT user_id) AS users, GROUP_CONCAT(comment, ' | ') AS comments, MAX(datetime(created_at, 'unixepoch', '+3 hours')) AS last_msk FROM calculator_time_reports WHERE status = 'open' GROUP BY config_key, kind, shown_minutes, reported_minutes ORDER BY last_msk DESC LIMIT 50;\""
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.1": true,
+    "workerd@1.20260926.1": true
+  }
+}

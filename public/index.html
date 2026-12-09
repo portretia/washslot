@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Стирка</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+
+<div id="demo-banner" class="demo-banner" style="display:none">Демо-режим — запись недоступна</div>
+
+<!-- Registration -->
+<div id="screen-register" class="screen">
+  <div class="form-card" style="margin-top: 40px;">
+    <div class="form-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 6h3l1 13h10l1-13h3"/>
+        <circle cx="12" cy="10" r="3"/>
+        <path d="M8 6V4a4 4 0 0 1 8 0v2"/>
+      </svg>
+    </div>
+    <div class="form-title">Добро пожаловать!</div>
+    <div class="form-subtitle">Представьтесь для записи на стирку</div>
+    <div class="form-group">
+      <label class="form-label">Ваше имя</label>
+      <input id="reg-name" class="form-input" placeholder="Например, Алексей" maxlength="50" autocomplete="off">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Комната</label>
+      <input id="reg-room" class="form-input" type="text" inputmode="numeric" maxlength="3" placeholder="например, 204" autocomplete="off">
+      <div style="font-size: 11.5px; color: var(--hint); margin-top: 4px;">Этажи 1–5, комнаты 1–21 (например: 101, 204, 521)</div>
+    </div>
+    <button id="reg-submit" class="btn">Продолжить</button>
+    <div id="reg-error" class="form-error"></div>
+  </div>
+</div>
+
+<div id="screen-auth-error" class="screen">
+  <div class="form-card" style="margin-top: 40px;">
+    <div class="form-icon">⚠️</div>
+    <div class="form-title">Не удалось подключиться</div>
+    <div class="form-subtitle">Не получилось проверить вход в приложение. Проверьте соединение и повторите попытку.</div>
+    <button id="auth-retry" class="btn">Повторить</button>
+  </div>
+</div>
+
+<!-- Schedule -->
+<div id="screen-schedule" class="screen">
+  <div class="schedule-topbar">
+    <div class="schedule-header">
+    <div class="date-nav">
+      <button id="date-prev" class="date-nav-btn" title="Предыдущий день">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <button id="date-center-btn" type="button" class="date-center-btn" aria-label="Открыть календарь" aria-describedby="date-sublabel">
+        <span class="date-center-title">
+          <span id="date-label" class="date-label"></span>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        </span>
+        <span id="date-sublabel" class="date-sublabel"></span>
+      </button>
+      <button id="date-next" class="date-nav-btn" title="Следующий день">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+      </button>
+      <button id="date-today" class="today-btn">Сегодня</button>
+    </div>
+    <div class="schedule-subbar">
+      <div id="now-indicator" class="now-indicator" style="display:none;"></div>
+      <button id="open-finder-btn" type="button" class="finder-pill-btn">🔎 Найти окно</button>
+    </div>
+  </div>
+  <!-- Date carousel strip -->
+  <div class="date-strip-wrap" id="date-strip-wrap">
+    <div class="date-strip" id="date-strip"></div>
+  </div>
+  <!-- Machine bar (floor switcher + wash program guide button) -->
+  <div id="machine-bar" class="machine-bar">
+    <div id="machine-tabs" class="machine-tabs" style="display:none"></div>
+    <button id="open-guide-btn" type="button" class="guide-pill-btn" aria-label="Режимы стирки и длительность программ">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+      </svg>
+      <span>Режимы</span>
+    </button>
+  </div>
+  </div>
+  <div id="edit-banner" class="edit-banner">
+    <span id="edit-banner-text">✏️ Выберите новое время</span>
+    <button id="edit-cancel" class="edit-cancel-btn">Отмена</button>
+  </div>
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot free"></div>Свободно</div>
+    <div class="legend-item"><div class="legend-dot booked"></div>Занято</div>
+    <div class="legend-item"><div class="legend-dot mine"></div>Моё</div>
+    <div class="legend-item"><div class="legend-dot selected"></div>Выбрано</div>
+  </div>
+  <div id="slots-container" class="slots-wrap"></div>
+</div>
+
+<!-- My Bookings -->
+<div id="screen-bookings" class="screen">
+  <div class="section-header" style="padding-top:16px;">ЗАПИСИ</div>
+  <div id="bookings-list"></div>
+</div>
+
+<!-- Profile -->
+<div id="screen-profile" class="screen">
+  <div class="form-card" style="margin-top: 24px;">
+    <div class="form-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="8" r="4"/>
+        <path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/>
+      </svg>
+    </div>
+    <div class="form-title">Профиль</div>
+    <div class="form-subtitle">Ваши данные для записи</div>
+    <div class="form-group">
+      <label class="form-label">Ваше имя</label>
+      <input id="prof-name" class="form-input" maxlength="50" autocomplete="off">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Комната</label>
+      <input id="prof-room" class="form-input" type="text" inputmode="numeric" maxlength="3" placeholder="например, 204" autocomplete="off">
+      <div style="font-size: 11.5px; color: var(--hint); margin-top: 4px;">Этажи 1–5, комнаты 1–21 (например: 101, 204, 521)</div>
+    </div>
+    <button id="prof-submit" class="btn">Сохранить</button>
+    <div id="prof-msg"></div>
+  </div>
+  <div class="section" id="profile-default-machine-section" style="margin-top: 8px; display:none;">
+    <div class="section-header" style="padding: 0 0 8px;">МАШИНКА ПО УМОЛЧАНИЮ</div>
+    <div style="font-size:12.5px; color:var(--hint); margin-bottom:10px;">Открывается автоматически при запуске приложения</div>
+    <div id="profile-default-machine-tabs" class="default-machine-profile-tabs"></div>
+  </div>
+  <div class="section" id="notification-settings" style="margin-top: 8px;">
+    <div class="section-header" style="padding: 0 0 10px;">УВЕДОМЛЕНИЯ</div>
+    <label style="display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:14px;">
+      <span>Напоминать о моих стирках</span>
+      <input id="reminders-toggle" type="checkbox" style="width:20px; height:20px; accent-color:var(--btn);">
+    </label>
+    <label style="display:flex; align-items:center; justify-content:space-between; gap:12px; font-size:14px; margin-top:12px;">
+      <span>
+        <span>Горящие слоты</span>
+        <span style="display:block; font-size:11.5px; color:var(--hint); margin-top:2px;">Сообщать в боте, когда освобождается от 1 ч в ближайшие 24 ч</span>
+      </span>
+      <input id="hot-slots-toggle" type="checkbox" style="width:20px; height:20px; accent-color:var(--btn); flex-shrink:0;">
+    </label>
+    <div id="hot-slots-machine-wrap" class="hot-slots-machine-wrap" style="display:none;">
+      <div class="hot-slots-machine-label">По какой машинке:</div>
+      <div id="hot-slots-machine-tabs" class="hot-slots-machine-tabs"></div>
+    </div>
+    <div id="notification-msg" style="font-size:12px; color:var(--hint); margin-top:6px;"></div>
+    <div style="border-top: .5px solid color-mix(in srgb, var(--hint) 18%, transparent); margin-top:14px; padding-top:14px;">
+      <div style="font-weight:600; font-size:14px; margin-bottom:4px;">Умный поиск окна</div>
+      <div id="profile-watch-status" style="font-size:12.5px; color:var(--hint); margin-bottom:10px;">
+        Поиск отключён. Задайте дни, удобные часы и длительность — подберём окно или пришлём уведомление.
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button id="profile-watch-open" type="button" class="btn-outline" style="flex:1; justify-content:center;">🔎 Найти / настроить</button>
+        <button id="profile-watch-clear" type="button" class="btn-outline" style="flex:1; justify-content:center; display:none;">Отменить поиск</button>
+      </div>
+    </div>
+  </div>
+  <div style="padding: 4px 16px 20px; display:flex; flex-direction:column; gap:8px;">
+    <button id="open-bug-report-btn" type="button" class="btn-outline profile-patchnote-btn">🐞 Сообщить об ошибке / идея</button>
+    <button id="open-patch-note-btn" type="button" class="btn-outline profile-patchnote-btn">✨ Что нового в обновлении</button>
+  </div>
+</div>
+
+<!-- Floating panel -->
+<div id="float-panel" class="float-panel">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+    <div style="width:50px;"></div>
+    <div id="float-summary" class="float-summary" style="margin-bottom:0;"></div>
+    <button id="float-clear" style="width:50px; background:none; border:none; color:var(--hint); font-size:12px; cursor:pointer; text-align:right;">Сброс</button>
+  </div>
+  <div id="float-detail" class="float-detail"></div>
+  <div id="float-error" class="float-error"></div>
+  <button id="float-book" class="btn">Забронировать</button>
+</div>
+
+<!-- Navigation -->
+<nav class="nav">
+  <button class="nav-btn active" data-screen="schedule">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>
+    </svg>
+    <span>Расписание</span>
+  </button>
+  <button class="nav-btn" data-screen="bookings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+    </svg>
+    <span>Мои записи</span>
+  </button>
+  <button class="nav-btn" data-screen="profile">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="8" r="4"/><path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/>
+    </svg>
+    <span>Профиль</span>
+  </button>
+</nav>
+
+<!-- Toast -->
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- Confirm modal -->
+<div id="modal" class="modal-overlay">
+  <div class="modal">
+    <h3 id="modal-title">Подтвердите</h3>
+    <div id="modal-text"></div>
+    <div id="modal-checkbox-wrap" style="display:none;"></div>
+    <div class="modal-actions">
+      <button id="modal-cancel" class="modal-cancel">Отмена</button>
+      <button id="modal-ok" class="modal-confirm">Да</button>
+    </div>
+  </div>
+</div>
+
+<!-- Contact / Booking Detail Modal -->
+<div id="contact-modal" class="modal-overlay">
+  <div class="modal contact-modal-card">
+    <div id="contact-avatar" class="contact-avatar">💬</div>
+    <h3 id="contact-modal-title" class="contact-title">Жилец</h3>
+    <div id="contact-modal-room" class="contact-room">Комната</div>
+
+    <div class="contact-info-card">
+      <div class="contact-info-row" id="contact-modal-machine-row" style="display:none">
+        <span class="contact-info-label">Машина</span>
+        <span id="contact-modal-machine" class="contact-info-val"></span>
+      </div>
+      <div class="contact-info-row">
+        <span class="contact-info-label">Статус</span>
+        <span id="contact-modal-status" class="contact-info-val">🔴 Занято</span>
+      </div>
+      <div class="contact-info-row">
+        <span class="contact-info-label">Время</span>
+        <span id="contact-modal-time" class="contact-info-val"></span>
+      </div>
+      <div class="contact-info-row">
+        <span class="contact-info-label">Длительность</span>
+        <span id="contact-modal-duration" class="contact-info-val"></span>
+      </div>
+      <div id="contact-cross-hint" class="cross-midnight-hint" style="display:none"></div>
+    </div>
+
+    <div id="contact-modal-actions" style="display:flex; flex-direction:column; gap:8px;"></div>
+  </div>
+</div>
+
+<!-- Calendar Modal -->
+<div id="calendar-modal" class="modal-overlay">
+  <div class="modal calendar-modal-card">
+    <div class="cal-header">
+      <button id="cal-prev-month" class="date-nav-btn" style="width:34px; height:34px;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div id="cal-month-title" class="cal-month-title">Сентябрь 2026</div>
+      <button id="cal-next-month" class="date-nav-btn" style="width:34px; height:34px;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+      </button>
+    </div>
+    <div class="cal-weekdays">
+      <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
+    </div>
+    <div id="cal-grid" class="cal-grid"></div>
+    <div class="cal-footer">
+      <button id="cal-btn-today" class="btn-outline" style="flex:1; justify-content:center;">Сегодня</button>
+      <button id="cal-btn-close" class="btn" style="flex:1; padding:10px;">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<!-- Smart Window Finder Modal -->
+<div id="finder-modal" class="modal-overlay">
+  <div class="modal finder-modal-card">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
+      <h3 style="margin:0;">🔎 Найти свободное окно</h3>
+      <button id="finder-close-btn" type="button" class="finder-close-x" aria-label="Закрыть">✕</button>
+    </div>
+    <div class="finder-section">
+      <label class="form-label">Период</label>
+      <div id="finder-horizon" class="watch-presets">
+        <button type="button" class="watch-preset-chip finder-horizon-chip" data-days="2">2 дня</button>
+        <button type="button" class="watch-preset-chip finder-horizon-chip" data-days="3">3 дня</button>
+        <button type="button" class="watch-preset-chip finder-horizon-chip active" data-days="7">7 дней</button>
+        <button type="button" class="watch-preset-chip finder-horizon-chip" data-days="14">14 дней</button>
+      </div>
+    </div>
+    <div class="finder-section">
+      <label class="form-label">Дни недели</label>
+      <div id="finder-day-presets" class="watch-presets">
+        <button type="button" class="watch-preset-chip active" data-mask="127">Все</button>
+        <button type="button" class="watch-preset-chip" data-mask="31">Будни</button>
+        <button type="button" class="watch-preset-chip" data-mask="96">Выходные</button>
+      </div>
+      <div id="finder-weekdays" class="finder-weekday-row">
+        <button type="button" class="finder-weekday-chip active" data-bit="1">Пн</button>
+        <button type="button" class="finder-weekday-chip active" data-bit="2">Вт</button>
+        <button type="button" class="finder-weekday-chip active" data-bit="4">Ср</button>
+        <button type="button" class="finder-weekday-chip active" data-bit="8">Чт</button>
+        <button type="button" class="finder-weekday-chip active" data-bit="16">Пт</button>
+        <button type="button" class="finder-weekday-chip active" data-bit="32">Сб</button>
+        <button type="button" class="finder-weekday-chip active" data-bit="64">Вс</button>
+      </div>
+    </div>
+    <div class="finder-section" id="finder-machine-group">
+      <label class="form-label">Машина</label>
+      <select id="finder-machine" class="form-input"></select>
+    </div>
+    <div class="finder-section">
+      <label class="form-label">Удобное время</label>
+      <div id="finder-presets" class="watch-presets">
+        <button type="button" class="watch-preset-chip active" data-from="8" data-to="23">День 08–23</button>
+        <button type="button" class="watch-preset-chip" data-from="7" data-to="12">Утро 07–12</button>
+        <button type="button" class="watch-preset-chip" data-from="12" data-to="18">День 12–18</button>
+        <button type="button" class="watch-preset-chip" data-from="18" data-to="23">Вечер 18–23</button>
+        <button type="button" class="watch-preset-chip" data-from="0" data-to="4">Ночь 00–04</button>
+        <button type="button" class="watch-preset-chip" data-from="0" data-to="24">Любое</button>
+      </div>
+      <div class="watch-hours-row">
+        <select id="finder-from-hour" class="form-input"></select>
+        <span class="watch-hours-sep">—</span>
+        <select id="finder-to-hour" class="form-input"></select>
+      </div>
+    </div>
+    <div class="finder-section">
+      <label class="form-label">Длительность</label>
+      <select id="finder-slots" class="form-input">
+        <option value="1">30 минут</option><option value="2">1 час</option><option value="3">1 ч 30 мин</option><option value="4" selected>2 часа</option>
+        <option value="5">2 ч 30 мин</option><option value="6">3 часа</option><option value="7">3 ч 30 мин</option><option value="8">4 часа</option>
+      </select>
+    </div>
+    <div style="display:flex; gap:8px; margin-top:4px;">
+      <button id="finder-search-btn" type="button" class="btn-outline" style="flex:1; justify-content:center;">Подобрать</button>
+      <button id="finder-watch-btn" type="button" class="btn" style="flex:1; padding:10px;">🔔 Следить</button>
+    </div>
+    <button id="finder-force-watch-btn" type="button" class="btn-outline" style="width:100%; justify-content:center; margin-top:8px; display:none;">Всё равно включить поиск</button>
+    <button id="finder-clear-btn" type="button" class="btn-outline" style="width:100%; justify-content:center; margin-top:8px; display:none;">Отменить активный поиск</button>
+    <div id="finder-result" style="font-size:12.5px; margin-top:10px; color:var(--hint);"></div>
+    <div id="finder-windows-list" class="watch-windows-list"></div>
+  </div>
+</div>
+
+<!-- Wash Program Guide Modal -->
+<div id="guide-modal" class="modal-overlay">
+  <div class="modal guide-modal-card">
+    <div class="guide-modal-header">
+      <div class="guide-modal-title-wrap">
+        <h3 id="guide-modal-title">Режимы стирки</h3>
+        <div id="guide-modal-subtitle" class="guide-modal-subtitle"></div>
+      </div>
+      <button id="guide-close-btn" type="button" class="finder-close-x guide-close-x" aria-label="Закрыть">✕</button>
+    </div>
+    <div id="guide-floor-tabs" class="guide-floor-tabs" style="display:none"></div>
+    <div id="guide-body" class="guide-body"></div>
+  </div>
+</div>
+
+<!-- Calculator Time Report Modal -->
+<div id="calc-report-modal" class="modal-overlay">
+  <div class="modal finder-modal-card calc-report-card">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
+      <h3 style="margin:0;">🚩 Сообщить о другом времени</h3>
+      <button id="calc-report-close" type="button" class="finder-close-x" aria-label="Закрыть">✕</button>
+    </div>
+    <div id="calc-report-summary" class="calc-report-summary"></div>
+    <div class="calc-report-field">
+      <label class="form-label">Время на дисплее машинки (ч и мин)</label>
+      <div class="calc-report-time-row">
+        <div class="calc-report-time-col">
+          <input id="calc-report-hours" class="form-input" type="text" inputmode="numeric" maxlength="1" placeholder="0" autocomplete="off">
+          <span class="calc-report-unit">ч</span>
+        </div>
+        <div class="calc-report-time-col">
+          <input id="calc-report-mins" class="form-input" type="text" inputmode="numeric" maxlength="2" placeholder="00" autocomplete="off">
+          <span class="calc-report-unit">мин</span>
+        </div>
+      </div>
+    </div>
+    <div class="calc-report-field">
+      <textarea id="calc-report-comment" class="form-input bug-report-textarea" rows="3" maxlength="300" placeholder="Комментарий (необязательно, например: при половинной загрузке)"></textarea>
+    </div>
+    <div id="calc-report-msg" style="font-size:12px; color:var(--hint); margin-top:4px;"></div>
+    <button id="calc-report-submit" type="button" class="btn" style="width:100%; margin-top:10px; padding:12px;">Отправить замер</button>
+  </div>
+</div>
+
+<!-- Default Machine Picker Modal -->
+<div id="default-machine-modal" class="modal-overlay">
+  <div class="modal default-machine-card">
+    <div class="default-machine-icon">🧺</div>
+    <h3>Выберите основную машинку</h3>
+    <p class="default-machine-desc">Она будет открываться автоматически при каждом входе. Переключить этаж можно в любой момент.</p>
+    <div id="default-machine-options" class="default-machine-options"></div>
+  </div>
+</div>
+
+<!-- Bug Report Modal -->
+<div id="bug-report-modal" class="modal-overlay">
+  <div class="modal finder-modal-card">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
+      <h3 style="margin:0;">🐞 Обратная связь</h3>
+      <button id="bug-report-close" type="button" class="finder-close-x" aria-label="Закрыть">✕</button>
+    </div>
+    <div id="bug-report-categories" class="watch-presets" style="margin-bottom:10px;">
+      <button type="button" class="watch-preset-chip active" data-cat="bug">Баг</button>
+      <button type="button" class="watch-preset-chip" data-cat="idea">Идея</button>
+      <button type="button" class="watch-preset-chip" data-cat="other">Другое</button>
+    </div>
+    <textarea id="bug-report-text" class="form-input bug-report-textarea" rows="4" maxlength="1000" placeholder="Опишите, что пошло не так или что стоит улучшить…"></textarea>
+    <div class="bug-report-hint">К сообщению автоматически прикрепятся версия приложения и технические ошибки — это поможет быстрее разобраться.</div>
+    <div id="bug-report-msg" style="font-size:12px; color:var(--hint); margin-top:6px;"></div>
+    <button id="bug-report-submit" type="button" class="btn" style="width:100%; margin-top:10px; padding:12px;">Отправить</button>
+  </div>
+</div>
+
+<!-- Patch Note Modal -->
+<div id="patch-note-modal" class="modal-overlay">
+  <div class="modal patch-note-card">
+    <div class="patch-note-badge">ОБНОВЛЕНИЕ</div>
+    <h3>✨ Что нового</h3>
+    <div class="patch-note-list">
+      <div class="patch-note-item patch-note-item-hot">
+        <span class="patch-note-icon">⏱</span>
+        <div class="patch-note-body">
+          <b>Калькулятор времени в кнопке «Режимы» (5 этаж)</b>
+          <span>Заранее рассчитайте длительность стирки с учётом °C, отжима, пара, ускорения и доп. опций. Внутри также есть шпаргалка по кнопкам и значкам панели, подтверждение замеров и репорт другого времени (<b>🚩</b>).</span>
+        </div>
+      </div>
+      <div class="patch-note-item">
+        <span class="patch-note-icon">✨</span>
+        <div class="patch-note-body">
+          <b>Скопировать конфиг для нейросети (3 и 5 этаж)</b>
+          <span>Кнопка внутри <b>«Режимы»</b> копирует компактные параметры стиральной машины — вставьте их в любой ИИ, чтобы быстро подобрать режим под вещи и свободное время.</span>
+        </div>
+      </div>
+      <div class="patch-note-item">
+        <span class="patch-note-icon">🔥</span>
+        <div class="patch-note-body">
+          <b>Выбор этажа для «Горящих слотов» и поиск окна</b>
+          <span>В <b>Профиль → Уведомления</b> теперь можно выбрать, по какой машинке получать горящие слоты (<b>3 этаж</b>, <b>5 этаж</b> или <b>Обе</b>), а кнопка <b>«Найти окно»</b> подбирает свободные интервалы.</span>
+        </div>
+      </div>
+    </div>
+    <div class="patch-note-actions">
+      <button id="patch-note-profile" type="button" class="btn-outline" style="flex:1; justify-content:center;">Открыть профиль</button>
+      <button id="patch-note-ok" type="button" class="btn" style="flex:1; padding:12px;">Понятно</button>
+    </div>
+  </div>
+</div>
+
+<script src="./app.js"></script>
+</body>
+</html>

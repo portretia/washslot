@@ -1,0 +1,49 @@
+export const CONFIG = Object.freeze({
+  TIMEZONE: 'Europe/Moscow',
+  SLOT_MINUTES: 30,
+  MAX_SLOTS: 8,
+  MAX_MERGED_SLOTS: 16,
+  DAYS_AHEAD: 14,
+  DAYS_BEHIND: 7,
+  INIT_DATA_MAX_AGE_SECONDS: 24 * 60 * 60,
+  CONTACT_COOLDOWN_SECONDS: 5 * 60,
+  TAX_FREE_START_HOUR: 0,
+  TAX_FREE_END_HOUR: 4,
+  HOT_SLOT_MIN_SLOTS: 2,
+  HOT_SLOT_HORIZON_HOURS: 24,
+  HOT_SLOT_DELAY_SECONDS: 2 * 60,
+  HOT_SLOT_COOLDOWN_SECONDS: 15 * 60,
+  HOT_SLOT_DEDUP_SECONDS: 30 * 60,
+  QUIET_HOURS_START: 23,
+  QUIET_HOURS_END: 8,
+  WATCH_DELAY_SECONDS: 5 * 60,
+  WATCH_NOTIFY_COOLDOWN_SECONDS: 15 * 60,
+  DEFAULT_WATCH_HORIZON_DAYS: 7,
+  DEFAULT_WATCH_DAYS_MASK: 127,
+  DEFAULT_WATCH_FROM_HOUR: 8,
+  DEFAULT_WATCH_TO_HOUR: 23,
+  BUG_REPORT_COOLDOWN_SECONDS: 2 * 60,
+  BUG_REPORT_MIN_LEN: 5,
+  BUG_REPORT_MAX_LEN: 1000,
+  BUG_REPORT_MAX_CONTEXT_BYTES: 4000,
+  CALC_REPORT_HOURLY_LIMIT: 15,
+  CALC_REPORT_COMMENT_MAX_LEN: 300,
+  CALC_REPORT_MIN_MINUTES: 2,
+  CALC_REPORT_MAX_MINUTES: 600,
+  ROOM_FLOORS: [1, 2, 3, 4, 5],
+  ROOM_FIRST: 1,
+  ROOM_LAST: 21,
+});
+
+export function validRoom(room) {
+  if (typeof room !== 'string' || !/^\d{3}$/.test(room)) return false;
+  const floor = Number(room[0]);
+  const number = Number(room.slice(1));
+  return CONFIG.ROOM_FLOORS.includes(floor) && number >= CONFIG.ROOM_FIRST && number <= CONFIG.ROOM_LAST;
+}
+
+export function rooms() {
+  return CONFIG.ROOM_FLOORS.flatMap(floor =>
+    Array.from({ length: CONFIG.ROOM_LAST - CONFIG.ROOM_FIRST + 1 }, (_, i) =>
+      String(floor * 100 + CONFIG.ROOM_FIRST + i)));
+}

@@ -1,0 +1,10 @@
+node_modules/
+.wrangler*
+wrangler.toml
+.dev.vars
+.env*
+.agents/
+.claude/
+.DS_Store
+Thumbs.db
+*.log
