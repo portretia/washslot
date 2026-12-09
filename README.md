@@ -212,12 +212,4 @@ washslot/
 
 ---
 
-## Авторы
-
-- **portretia** ([@portretia](https://github.com/portretia)) — автор и мейнтейнер проекта (инициатива в общежитии, архитектура, постановка задач, тестирование и внедрение в продакшен).
-- **AI-помощники разработки:**
-  - **Gemini (Google / Antigravity)**
-  - **Claude (Anthropic)**
-  - **ChatGPT / Codex (OpenAI)**
-
 Распространяется под лицензией **MIT** — подробности в файле [LICENSE](LICENSE).
